@@ -20,23 +20,35 @@ export async function proxy(request: NextRequest) {
         matchesRoute(pathname, route)
     );
 
-    const hasAccessToken = cookieStore.has('accessToken');
-    const hasRefreshToken = cookieStore.has('refreshToken');
+    const hasAccessToken = Boolean(cookieStore.get('accessToken')?.value);
+    const hasRefreshToken = Boolean(cookieStore.get('refreshToken')?.value);
     let isAuthenticated = hasAccessToken;
-    let setCookies: string[] = [];
+    let setCookies: ReturnType<typeof parseSetCookie>[] = [];
 
     if (!hasAccessToken && hasRefreshToken) {
         try {
             const sessionResponse = await checkSession(
                 cookieStore.toString()
             );
-            isAuthenticated = sessionResponse.data.success;
             const setCookie = sessionResponse.headers['set-cookie'];
-            setCookies = setCookie
+            const cookieStrings = setCookie
                 ? Array.isArray(setCookie)
                     ? setCookie
                     : [setCookie]
                 : [];
+            setCookies = cookieStrings.map((cookieString) =>
+                parseSetCookie(cookieString)
+            );
+
+            for (const { name, value, ...options } of setCookies) {
+                if (value !== undefined) {
+                    cookieStore.set(name, value, { ...options });
+                }
+            }
+
+            isAuthenticated = Boolean(
+                cookieStore.get('accessToken')?.value
+            );
         } catch (error) {
             console.error('Failed to validate the session in proxy.', error);
         }
@@ -52,10 +64,9 @@ export async function proxy(request: NextRequest) {
         response = NextResponse.next();
     }
 
-    for (const cookieString of setCookies) {
-        const parsed = parseSetCookie(cookieString);
-        if (parsed.value !== undefined) {
-            response.cookies.set(parsed.name, parsed.value, parsed);
+    for (const { name, value, ...options } of setCookies) {
+        if (value !== undefined) {
+            response.cookies.set(name, value, { ...options });
         }
     }
 
