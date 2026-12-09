@@ -20,10 +20,10 @@ export async function proxy(request: NextRequest) {
 
     const hasAccessToken = request.cookies.has('accessToken');
     const hasRefreshToken = request.cookies.has('refreshToken');
-    let isAuthenticated = false;
+    let isAuthenticated = hasAccessToken;
     let setCookies: string[] = [];
 
-    if (hasAccessToken || hasRefreshToken) {
+    if (!hasAccessToken && hasRefreshToken) {
         try {
             const sessionResponse = await checkSession(
                 request.headers.get('cookie') ?? ''
