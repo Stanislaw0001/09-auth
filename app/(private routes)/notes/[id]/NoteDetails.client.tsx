@@ -2,13 +2,15 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
-import { noteQueryOptions } from '@/lib/notes-query';
+import { fetchNoteById } from '@/lib/api/clientApi';
 import css from './NoteDetails.module.css';
 
 export default function NoteDetailsClient() {
     const { id } = useParams<{ id: string }>();
     const { data: note, isLoading, isError } = useQuery({
-        ...noteQueryOptions(id),
+        queryKey: ['note', id],
+        queryFn: () => fetchNoteById(id),
+        staleTime: 60_000,
         refetchOnMount: false,
     });
 

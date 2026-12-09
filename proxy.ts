@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { parseSetCookie } from 'cookie';
 import { checkSession } from '@/lib/api/serverApi';
 
 const privateRoutes = ['/notes', '/profile'];
@@ -17,24 +18,46 @@ export async function proxy(request: NextRequest) {
         matchesRoute(pathname, route)
     );
 
+    const hasAccessToken = request.cookies.has('accessToken');
+    const hasRefreshToken = request.cookies.has('refreshToken');
     let isAuthenticated = false;
+    let setCookies: string[] = [];
 
-    try {
-        const session = await checkSession(request.headers.get('cookie') ?? '');
-        isAuthenticated = session.success;
-    } catch (error) {
-        console.error('Failed to validate the session in proxy.', error);
+    if (hasAccessToken || hasRefreshToken) {
+        try {
+            const sessionResponse = await checkSession(
+                request.headers.get('cookie') ?? ''
+            );
+            isAuthenticated = sessionResponse.data.success;
+            const setCookie = sessionResponse.headers['set-cookie'];
+            setCookies = setCookie
+                ? Array.isArray(setCookie)
+                    ? setCookie
+                    : [setCookie]
+                : [];
+        } catch (error) {
+            console.error('Failed to validate the session in proxy.', error);
+        }
     }
+
+    let response: NextResponse;
 
     if (isPrivateRoute && !isAuthenticated) {
-        return NextResponse.redirect(new URL('/sign-in', request.url));
+        response = NextResponse.redirect(new URL('/sign-in', request.url));
+    } else if (isPublicRoute && isAuthenticated) {
+        response = NextResponse.redirect(new URL('/', request.url));
+    } else {
+        response = NextResponse.next();
     }
 
-    if (isPublicRoute && isAuthenticated) {
-        return NextResponse.redirect(new URL('/profile', request.url));
+    for (const cookieString of setCookies) {
+        const parsed = parseSetCookie(cookieString);
+        if (parsed.value !== undefined) {
+            response.cookies.set(parsed.name, parsed.value, parsed);
+        }
     }
 
-    return NextResponse.next();
+    return response;
 }
 
 export const config = {

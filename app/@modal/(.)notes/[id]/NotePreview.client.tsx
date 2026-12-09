@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Modal from "@/components/Modal/Modal";
-import { noteQueryOptions } from "@/lib/notes-query";
+import { fetchNoteById } from "@/lib/api/clientApi";
 import css from "./NotePreview.module.css";
 
 interface NotePreviewClientProps {
@@ -19,7 +19,9 @@ export default function NotePreviewClient({ id }: NotePreviewClientProps) {
     isLoading,
     isError,
   } = useQuery({
-    ...noteQueryOptions(id),
+    queryKey: ["note", id],
+    queryFn: () => fetchNoteById(id),
+    staleTime: 60_000,
     refetchOnMount: false,
   });
 

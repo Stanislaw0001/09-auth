@@ -1,4 +1,5 @@
 import 'server-only';
+import type { AxiosResponse } from 'axios';
 import { cookies } from 'next/headers';
 import { api } from '@/lib/api/api';
 import type { Note } from '@/types/note';
@@ -49,10 +50,8 @@ export async function getMe(): Promise<User> {
 
 export async function checkSession(
     cookieHeader?: string
-): Promise<{ success: boolean }> {
-    const { data } = await api.get<{ success: boolean }>('/auth/session', {
+): Promise<AxiosResponse<{ success: boolean }>> {
+    return api.get<{ success: boolean }>('/auth/session', {
         headers: await getCookieHeaders(cookieHeader),
     });
-
-    return data;
 }
